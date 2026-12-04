@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IV Ward Round: Results</title>
+<style>
+:root{--bg:#eaf1ef;--card:#fff;--ink:#14283a;--mute:#5b6b78;--line:#c9d6d2;--no:#b3261e;--in:#1f7a99}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1b24;--card:#182733;--ink:#e6eef2;--mute:#9db0bd;--line:#2c4150;--no:#ff8a80;--in:#58b6d6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Georgia,"Times New Roman",serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:8px 0 14px}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:16px;margin-bottom:12px}
+input,select,button{font:inherit;padding:10px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+button{background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer;border-color:var(--ink)}
+#code{letter-spacing:.4em;font-size:1.4rem;width:11em;text-align:center}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.row input,.row select{flex:1;min-width:30%}
+.err{color:var(--no);margin:8px 0 0}
+.mute{color:var(--mute);font-size:.85rem}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--card)}
+:focus-visible{outline:3px solid var(--in);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>IV Ward Round: Staff Results</h1>
+
+<div class="card" id="gate">
+<p>Enter the 6-digit code to view results.</p>
+<div class="row"><input id="code" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" aria-label="6-digit code"><button id="go">View</button></div>
+<p class="err" id="err" role="alert"></p>
+</div>
+
+<div id="view" hidden>
+<div class="card">
+<div class="row">
+<input id="q" placeholder="Search name" aria-label="Search name">
+<select id="ward" aria-label="Ward"><option value="">All wards</option></select>
+<select id="mode" aria-label="Game"><option value="">All games</option><option value="sort">Sort the Signs</option><option value="round">Ward Round</option><option value="ves">Vesicant or Not?</option></select>
+</div>
+<div class="row"><button id="csv">Download CSV</button><button id="refresh">Refresh</button></div>
+<p class="mute" id="count"></p>
+<div class="tbl"><table id="t"></table></div>
+</div>
+</div>
+
+<p class="mute">Contains staff names. Do not share the code or this page's results outside your audit team.</p>
+</main>
+<script>
+/* Paste the same Google Apps Script web app URL used in index.html. */
+var SHEET_URL="";
+var NAMES={sort:"Sort the Signs",round:"Ward Round",ves:"Vesicant or Not?"};
+var all=[],code="";
+function $(id){return document.getElementById(id)}
+async function load(){
+$("err").textContent="";
+if(!SHEET_URL){$("err").textContent="This page is not connected yet (SHEET_URL is empty).";return}
+try{
+var r=await fetch(SHEET_URL+"?code="+encodeURIComponent(code));
+var d=await r.json();
+if(d.error==="locked"){$("err").textContent="Too many wrong codes. Try again in 10 minutes.";return}
+if(d.error){$("err").textContent="Wrong code.";return}
+all=d.rows;fillWards();$("gate").hidden=true;$("view").hidden=false;draw()
+}catch(e){$("err").textContent="Could not load results. Check the connection and SHEET_URL."}}
+function fillWards(){
+var w={};all.forEach(function(r){if(r[2])w[r[2]]=1});
+var s=$("ward"),cur=s.value;s.length=1;
+Object.keys(w).sort().forEach(function(k){var o=document.createElement("option");o.value=o.textContent=k;s.appendChild(o)});s.value=cur}
+function rows(){
+var q=$("q").value.trim().toLowerCase(),w=$("ward").value,m=$("mode").value;
+return all.filter(function(r){return (!q||String(r[1]).toLowerCase().indexOf(q)>-1)&&(!w||r[2]===w)&&(!m||r[3]===m)}).reverse()}
+function draw(){
+var rs=rows(),t=$("t");t.textContent="";
+var h=document.createElement("tr");["Time","Name","Ward","Game","Score"].forEach(function(x){var th=document.createElement("th");th.textContent=x;h.appendChild(th)});t.appendChild(h);
+rs.forEach(function(r){var tr=document.createElement("tr"),d=new Date(r[0]);
+[isNaN(d)?r[0]:d.toLocaleString(),r[1],r[2],NAMES[r[3]]||r[3],r[4]+" / "+r[5]].forEach(function(v){var td=document.createElement("td");td.textContent=v;tr.appendChild(td)});t.appendChild(tr)});
+$("count").textContent=rs.length+" of "+all.length+" records shown, newest first."}
+function csvCell(v){v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}
+$("go").onclick=function(){code=$("code").value.trim();if(!/^\d{6}$/.test(code)){$("err").textContent="Enter exactly 6 numbers.";return}load()};
+$("code").onkeydown=function(e){if(e.key==="Enter")$("go").click()};
+$("refresh").onclick=load;
+["q","ward","mode"].forEach(function(id){$(id).oninput=draw});
+$("csv").onclick=function(){
+var l=[["Time","Name","Ward","Game","Score","Out of"].join(",")];
+rows().forEach(function(r){l.push(r.map(csvCell).join(","))});
+var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([l.join("\n")],{type:"text/csv"}));a.download="IV_Ward_Round_results.csv";document.body.appendChild(a);a.click();a.remove()}
+</script>
+</body>
+</html>

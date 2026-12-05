@@ -34,6 +34,8 @@ nav button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
 .note{font-size:.8rem;color:var(--mute);margin-top:16px}
 .big{font-size:2.2rem;margin:4px 0}
+#ed textarea,#ed select,#ed input[type=password]{width:100%;font:inherit;padding:9px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);margin-bottom:8px}
+#ed .who button{flex:1;min-width:22%;padding:9px 4px}
 .who{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
 .who input{flex:1;min-width:40%;font:inherit;font-size:.9rem;padding:9px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
 #status{font-size:.8rem;color:var(--mute);margin:-6px 0 10px}
@@ -53,7 +55,9 @@ nav button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color
 <button data-m="res" id="restab" aria-pressed="false" hidden>Results</button>
 </nav>
 <div id="game"></div>
+<div id="ed" hidden></div>
 <div class="legend"><span><i style="background:var(--ph)"></i>Phlebitis</span><span><i style="background:var(--in)"></i>Infiltration</span><span><i style="background:var(--ex)"></i>Extravasation</span></div>
+<p class="note"><button id="edbtn" style="font:inherit;font-size:.8rem;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer">Educator editor</button></p>
 <p class="note">Practice tool only. Do not enter real patient details. Check the answers against your hospital's policy and vesicant/irritant list; the bedside audit remains the competency check.</p>
 </main>
 <script>
@@ -94,21 +98,21 @@ function saveBest(m,s){report(m,s);if(!best[m]||s>best[m]){best[m]=s;try{localSt
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
 var G=document.getElementById("game");
 var mode="sort",deck=[],i=0,score=0,answered=false;
-function start(m){if(m==="res"){mode=m;tabs(m);return showResults()}mode=m;i=0;score=0;answered=false;deck=shuffle(m==="sort"?SIGNS:m==="round"?ROUNDS:DRUGS);
+function start(m){if(m==="res"){mode=m;tabs(m);return showResults()}mode=m;i=0;score=0;wrong=[];answered=false;deck=prep(m);
 tabs(m);render()}
 function tabs(m){Array.prototype.forEach.call(document.querySelectorAll("#tabs button"),function(b){b.setAttribute("aria-pressed",b.dataset.m===m)})}
 function render(){
 if(i>=deck.length){saveBest(mode,score);G.innerHTML='<div class="card"><p>Round complete</p><div class="big">'+score+' / '+deck.length+'</div><p>Best on this device: '+best[mode]+'</p><button class="next" id="again">Play again</button></div>';document.getElementById("again").onclick=function(){start(mode)};return}
-var c=deck[i],h='<div class="bar"><span>Card '+(i+1)+' of '+deck.length+'</span><span>Score '+score+'</span></div><div class="card"><p>'+c[0]+'</p><div class="opts three">';
+var c=deck[i],h='<div class="bar"><span>Card '+(i+1)+' of '+deck.length+'</span><span>Score '+score+'</span></div><div class="card"><p>'+esc(c[0])+'</p><div class="opts three">';
 if(mode==="ves"){h+=opt("V","Vesicant or irritant")+opt("N","Non-vesicant")}
 else{h+=opt("P","Phlebitis")+opt("I","Infiltration")+opt("E","Extravasation")}
 h+='</div><div id="fb"></div></div>';G.innerHTML=h;answered=false;
 Array.prototype.forEach.call(G.querySelectorAll(".opt"),function(b){b.onclick=function(){pick(b.dataset.k)}})}
 function opt(k,t){return '<button class="opt '+(mode==="ves"?"":k)+'" data-k="'+k+'">'+t+'</button>'}
-function pick(k){if(answered)return;answered=true;var c=deck[i],ok=k===c[1];if(ok)score++;
+function pick(k){if(answered)return;answered=true;var c=deck[i],ok=k===c[1];if(ok)score++;else wrong.push(c[0].slice(0,70));
 Array.prototype.forEach.call(G.querySelectorAll(".opt"),function(b){if(b.dataset.k===c[1])b.classList.add("right");else if(b.dataset.k===k)b.classList.add("wrong")});
-var f='<div class="fb"><b class="'+(ok?"ok":"no")+'">'+(ok?"Correct. ":"Not quite. ")+'</b>'+(mode==="ves"?"":"Answer: "+NAMES[c[1]]+". ")+c[2];
-if(c[3])f+='<br><br><b>Next action:</b> '+c[3];
+var f='<div class="fb"><b class="'+(ok?"ok":"no")+'">'+(ok?"Correct. ":"Not quite. ")+'</b>'+(mode==="ves"?"":"Answer: "+NAMES[c[1]]+". ")+esc(c[2]);
+if(c[3])f+='<br><br><b>Next action:</b> '+esc(c[3]);
 f+='</div><button class="next" id="nx">'+(i+1<deck.length?"Next card":"See score")+'</button>';
 document.getElementById("fb").innerHTML=f;document.getElementById("nx").onclick=function(){i++;render()}}
 Array.prototype.forEach.call(document.querySelectorAll("#tabs button"),function(b){b.onclick=function(){start(b.dataset.m)}});
@@ -118,6 +122,7 @@ function keep(){try{localStorage.setItem("ivname",NM.value);localStorage.setItem
 NM.oninput=WD.oninput=keep;
 var SHEET_URL="https://script.google.com/macros/s/AKfycbwG_m-4R-QKoA0X4Yht3q0IiYemefByHOgSXN8FxMd8o1DZFVmsrdSliM7sfugsKklW0w/exec";/* paste your Google Apps Script web app URL between the quotes */
 var SHEET_KEY="asdzxc";/* must match KEY in Code.gs */
+var wrong=[];
 var db=null,user=null,me=null,admin=false;
 (async function(){
 try{if(typeof claude==="undefined")throw 0;user=await claude.use("user");db=await claude.use("db");
@@ -128,7 +133,7 @@ ST.textContent=SHEET_URL?"Your scores are saved to your educator. Enter your nam
 function toSheet(m,sc){
 if(!SHEET_URL)return false;
 if(!NM.value.trim()){ST.textContent="Scores were not sent: enter your name first.";return true}
-try{fetch(SHEET_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({key:SHEET_KEY,name:NM.value.trim(),ward:WD.value.trim(),mode:m,score:sc,total:deck.length})});ST.textContent="Score sent to your educator."}catch(e){ST.textContent="Could not send score."}
+try{fetch(SHEET_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({key:SHEET_KEY,name:NM.value.trim(),ward:WD.value.trim(),mode:m,score:sc,total:deck.length,wrong:wrong.slice(0,20)})});ST.textContent="Score sent to your educator."}catch(e){ST.textContent="Could not send score."}
 return true}
 async function report(m,sc){
 if(toSheet(m,sc))return;
@@ -154,7 +159,81 @@ w.appendChild(t);c.appendChild(w);
 var bt=document.createElement("button");bt.className="next";bt.textContent="Download CSV for audit";
 bt.onclick=async function(){try{var d=await claude.use("downloads");await d.save({filename:"IV_Ward_Round_results.csv",data:csv.join("\n")})}catch(e){}};
 c.appendChild(bt);G.appendChild(c)}catch(e){G.textContent="Could not load results."}}
-start("sort");
+
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+var KEYS={sort:["P","I","E"],round:["P","I","E"],ves:["V","N"]};
+var LBL={P:"Phlebitis",I:"Infiltration",E:"Extravasation",V:"Vesicant or irritant",N:"Non-vesicant"};
+var MODE_NAMES={sort:"Sort the Signs",round:"Ward Round",ves:"Vesicant or Not?"};
+var DEF=JSON.parse(JSON.stringify({sort:SIGNS,round:ROUNDS,ves:DRUGS}));
+var BANK={sort:SIGNS,round:ROUNDS,ves:DRUGS},FIXED={};
+function valid(b){try{return ["sort","round","ves"].every(function(m){return Array.isArray(b[m])&&b[m].length>0&&b[m].every(function(x){return Array.isArray(x)&&typeof x[0]==="string"&&x[0]&&KEYS[m].indexOf(x[1])>-1})})}catch(e){return false}}
+function prep(m){var a=BANK[m].slice();return FIXED[m]?a:shuffle(a)}
+async function loadBank(){if(!SHEET_URL)return;try{var r=await fetch(SHEET_URL+"?bank=1"),d=await r.json();if(d.bank&&valid(d.bank.items)){BANK=d.bank.items;FIXED=d.bank.fixed||{}}}catch(e){}}
+function el(t,o,k){var e=document.createElement(t);if(o)for(var a in o){if(a==="text")e.textContent=o[a];else if(a==="onclick")e.onclick=o[a];else e.setAttribute(a,o[a])}(k||[]).forEach(function(c){e.appendChild(c)});return e}
+var ED=document.getElementById("ed"),pin="",em="sort",draft=null,eidx=-1,emsg="";
+function closeEd(){ED.hidden=true;G.hidden=false;pin="";draft=null;start("sort")}
+function openGate(){
+G.hidden=true;ED.hidden=false;ED.textContent="";
+var c=el("div",{"class":"card"}),inp=el("input",{type:"password",inputmode:"numeric",maxlength:"6",autocomplete:"off","aria-label":"6-digit PIN",placeholder:"6-digit PIN"}),msg=el("p",{"class":"mute"});
+var go=el("button",{"class":"next",text:"Unlock editor"}),cl=el("button",{"class":"next",text:"Cancel",style:"background:var(--card);color:var(--ink);border:1.5px solid var(--line)"});
+go.onclick=async function(){
+if(!SHEET_URL){msg.textContent="Connect the Google Sheet first (set SHEET_URL).";return}
+if(!/^\d{6}$/.test(inp.value)){msg.textContent="Enter exactly 6 numbers.";return}
+try{var r=await fetch(SHEET_URL+"?pin="+encodeURIComponent(inp.value)),d=await r.json();
+if(d.ok){pin=inp.value;draft={items:JSON.parse(JSON.stringify(BANK)),fixed:JSON.parse(JSON.stringify(FIXED))};em="sort";eidx=-1;emsg="";edRender()}
+else msg.textContent=d.error==="locked"?"Too many wrong PINs. Try again in 10 minutes.":"Wrong PIN."}
+catch(e){msg.textContent="Could not check the PIN. Check the connection."}};
+cl.onclick=closeEd;
+c.appendChild(el("p",{text:"Educator editor: enter the PIN."}));[inp,msg,go,cl].forEach(function(x){c.appendChild(x)});ED.appendChild(c)}
+function mv(k,d){var a=draft.items[em],j=k+d;if(j<0||j>=a.length)return;var t=a[k];a[k]=a[j];a[j]=t;edRender()}
+function edRender(){
+ED.textContent="";var items=draft.items[em],c=el("div",{"class":"card"}),tabs=el("div",{"class":"who"});
+["sort","round","ves"].forEach(function(m){var b=el("button",{"class":"opt",text:MODE_NAMES[m]});if(m===em){b.style.fontWeight="700";b.style.borderColor="var(--in)"}b.onclick=function(){em=m;eidx=-1;emsg="";edRender()};tabs.appendChild(b)});
+c.appendChild(tabs);
+if(emsg)c.appendChild(el("p",{"class":"fb",role:"status",text:emsg}));
+if(eidx!==-1){
+var it=eidx===-2?["",KEYS[em][0],"",""]:items[eidx];
+var q=el("textarea",{rows:"4","aria-label":"Question"});q.value=it[0];
+var sel=el("select",{"aria-label":"Correct answer"});KEYS[em].forEach(function(k){sel.appendChild(el("option",{value:k,text:LBL[k]}))});sel.value=it[1];
+var rs=el("textarea",{rows:"3","aria-label":"Explanation"});rs.value=it[2]||"";
+var ac=em==="round"?el("textarea",{rows:"2","aria-label":"Next action"}):null;if(ac)ac.value=it[3]||"";
+c.appendChild(el("p",{text:eidx===-2?"New item":"Edit item "+(eidx+1)}));
+c.appendChild(el("p",{"class":"mute",text:"Question or scenario"}));c.appendChild(q);
+c.appendChild(el("p",{"class":"mute",text:"Correct answer"}));c.appendChild(sel);
+c.appendChild(el("p",{"class":"mute",text:"Explanation shown after answering"}));c.appendChild(rs);
+if(ac){c.appendChild(el("p",{"class":"mute",text:"Next action (optional)"}));c.appendChild(ac)}
+var b1=el("button",{"class":"next",text:"Keep this item"}),b2=el("button",{"class":"next",text:"Cancel",style:"background:var(--card);color:var(--ink);border:1.5px solid var(--line)"});
+b1.onclick=function(){var n=[q.value.trim(),sel.value,rs.value.trim()];if(em==="round")n.push(ac.value.trim());
+if(!n[0]){emsg="Question text is empty.";edRender();return}
+if(eidx===-2)items.push(n);else items[eidx]=n;eidx=-1;emsg="Item updated. Tap Save for all staff when done.";edRender()};
+b2.onclick=function(){eidx=-1;emsg="";edRender()};
+c.appendChild(b1);c.appendChild(b2);ED.appendChild(c);return}
+var fx=el("input",{type:"checkbox"});fx.checked=!!draft.fixed[em];fx.onchange=function(){draft.fixed[em]=fx.checked};
+c.appendChild(el("label",{"class":"mute"},[fx,document.createTextNode(" Keep this order for staff (no shuffle)")]));
+items.forEach(function(it,k){
+var row=el("div",{"class":"fb"}),bs=el("div",{"class":"who"});
+row.appendChild(el("p",{text:(k+1)+". "+it[0]}));row.appendChild(el("p",{"class":"mute",text:"Answer: "+LBL[it[1]]}));
+[["Up",function(){mv(k,-1)}],["Down",function(){mv(k,1)}],["Edit",function(){eidx=k;emsg="";edRender()}],["Delete",function(){if(items.length<2){emsg="Keep at least 1 item.";edRender();return}if(confirm("Delete item "+(k+1)+"?")){items.splice(k,1);edRender()}}]].forEach(function(x){var b=el("button",{"class":"opt",text:x[0]});b.onclick=x[1];bs.appendChild(b)});
+row.appendChild(bs);c.appendChild(row)});
+var add=el("button",{"class":"next",text:"Add new item"}),sv=el("button",{"class":"next",text:"Save for all staff"}),rs2=el("button",{"class":"next",text:"Reset this game to defaults",style:"background:var(--card);color:var(--ink);border:1.5px solid var(--line)"}),cl=el("button",{"class":"next",text:"Close editor",style:"background:var(--card);color:var(--ink);border:1.5px solid var(--line)"});
+add.onclick=function(){eidx=-2;emsg="";edRender()};
+sv.onclick=saveAll;
+rs2.onclick=function(){if(confirm("Reset this game to the original items?")){draft.items[em]=JSON.parse(JSON.stringify(DEF[em]));edRender()}};
+cl.onclick=closeEd;
+[add,sv,rs2,cl].forEach(function(b){c.appendChild(b)});ED.appendChild(c)}
+async function saveAll(){
+var payload={items:draft.items,fixed:draft.fixed};
+if(!valid(payload.items)){emsg="Each game needs at least 1 valid item.";edRender();return}
+emsg="Saving...";edRender();
+try{await fetch(SHEET_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"saveBank",pin:pin,bank:payload})});
+await new Promise(function(r){setTimeout(r,2000)});
+var r=await fetch(SHEET_URL+"?bank=1"),d=await r.json();
+if(d.bank&&JSON.stringify(d.bank.items)===JSON.stringify(payload.items)){BANK=payload.items;FIXED=payload.fixed;emsg="Saved. All staff will see the changes."}
+else emsg="Could not confirm the save. Check the PIN and that the new script version is deployed."}
+catch(e){emsg="Could not save. Check the connection."}
+edRender()}
+document.getElementById("edbtn").onclick=openGate;
+start("sort");loadBank().then(function(){if(!answered&&i===0&&mode==="sort")start("sort")});
 </script>
 </body>
 </html>

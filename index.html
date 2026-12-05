@@ -120,7 +120,7 @@ var NM=document.getElementById("nm"),WD=document.getElementById("wd"),ST=documen
 try{NM.value=localStorage.getItem("ivname")||"";WD.value=localStorage.getItem("ivward")||""}catch(e){}
 function keep(){try{localStorage.setItem("ivname",NM.value);localStorage.setItem("ivward",WD.value)}catch(e){}}
 NM.oninput=WD.oninput=keep;
-var SHEET_URL="https://script.google.com/macros/s/AKfycbztBGt1NZFLxxxkIkli9rWA79rMtztHQfHmb2BRtlWA/dev";/* paste your Google Apps Script web app URL between the quotes */
+var SHEET_URL="https://script.google.com/macros/s/AKfycbyae5SWRNcKVFHckwXEOkS4PTqvgXBY73bVQ3umesRfe-U7D3geZOMXRoFzih07vK4zDw/exec";/* paste your Google Apps Script web app URL between the quotes */
 var SHEET_KEY="asdzxc";/* must match KEY in Code.gs */
 var wrong=[];
 var db=null,user=null,me=null,admin=false;
